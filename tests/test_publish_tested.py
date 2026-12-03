@@ -92,7 +92,7 @@ class FirstPublication(unittest.TestCase):
         self.write(STATE, self.lock)
         review = {"id": 7, "status": 0, "created_at": "2026-12-03T07:00:00Z",
                   "version": {"package": PACKAGE, "name": "0.5.1", "pkg_hash": "wrong"}}
-        result = {"errorCode": 0, "data": {"items": [review]}}
+        result = {"errorCode": 0, "data": {"items": [{"id": 1, "version": None}, review]}}
         with self.assertRaisesRegex(ValueError, "Expected one official review"):
             record_review(result, self.sha)
         review["version"]["pkg_hash"] = self.sha

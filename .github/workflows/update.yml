@@ -1,5 +1,5 @@
 name: Update LandPPT for LazyCat
-run-name: LandPPT · ${{ inputs.mode || 'check' }}
+run-name: LandPPT · ${{ inputs.mode || (github.event_name == 'schedule' && 'scheduled update' || 'check') }}
 
 on:
   push:
@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: check 检查版本，build-only 构建真机验收包。首次验收通过前，publish 也仅检查。
+        description: 选择检查版本、构建验收包、发布更新，或提交首次真机验收的原件。
         type: choice
         options:
           - check
@@ -72,9 +72,9 @@ jobs:
       config: lazycat-action.yml
       operation: auto
       runner: ubuntu-24.04
-      # Initial peterlc acceptance. After acceptance, enable real schedule and
-      # manual publish using the normal dry-run expression.
-      dry-run: true
+      # Daily runs and explicit publications submit only when the shared action
+      # detects a new eligible upstream release. Pushes and manual checks stay read-only.
+      dry-run: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'publish') }}
       retry-rejected: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'publish' && inputs.retry-rejected }}
     secrets: inherit
 

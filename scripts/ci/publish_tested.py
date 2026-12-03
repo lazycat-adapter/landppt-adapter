@@ -93,7 +93,7 @@ def record_review(response, sha):
             "SDK did not record a successful submission for this package.")
     record, = [r for r in lock["reviews"] if r["lpk_sha256"] == sha]
     matches = [r for r in response["data"]["items"]
-               if r["version"]["name"] == record["application_version"] and
+               if isinstance(r.get("version"), dict) and r["version"].get("name") == record["application_version"] and
                r["version"].get("package") in ("", None, PACKAGE) and
                r["version"].get("pkg_hash", "").lower() == sha and r["id"] > 0 and
                (not record.get("id") or r["id"] == record["id"])]
@@ -114,6 +114,7 @@ if __name__ == "__main__":
         version, artifact = verify(Path("candidate"), os.environ["DEVICE_SHA"], os.environ["CANDIDATE_HEAD"])
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
             print("version=" + version, "lpk=" + str(artifact), sep="\n", file=out)
+            print("already-submitted=" + str(read(STATE)["status"] == "submitted").lower(), file=out)
     elif sys.argv[1] == "review":
         print(record_review(json.load(sys.stdin), os.environ["DEVICE_SHA"]))
     else:

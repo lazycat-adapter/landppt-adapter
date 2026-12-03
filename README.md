@@ -10,14 +10,14 @@
 
 ## 更新与验收
 
-GitHub Actions 每天北京时间 12:37 检查上游稳定版本。手动运行位于 **Actions → Update LandPPT for LazyCat → Run workflow**。
+GitHub Actions 每天北京时间 12:37 定时检查上游稳定版本，检测到新版本后打包并提交审核。实际开始时间取决于 GitHub 的调度。手动运行位于 **Actions → Update LandPPT for LazyCat → Run workflow**。
 
 | 模式 | 用途 |
 | --- | --- |
 | `check` | 查看上游版本与适配器记录的差异 |
 | `build-only` | 转存镜像、打包，在本次运行的 Artifacts 下载真机验收包 |
 | `publish-tested` | 首次送审，填写已通过真机验收的构建运行 ID 和 LPK 的 SHA-256，提交该文件并查询审核单 |
-| `publish` | 经首次真机验收放行后，以组织开发者凭据向官方商店提交审核 |
+| `publish` | 手动运行一次与每日定时任务相同的更新流程 |
 
 Web 服务和任务队列 worker 使用同一上游版本。PPTX 模板渲染器单独运行。PostgreSQL 保存账号和项目，Valkey 保存队列，MinIO 保存导出文件。升级或备份时一起保留整个应用的持久卷。定时任务通过组织共享的 lazycat-action 执行；正式打包前将全部服务镜像转存到懒猫官方仓库。
 
