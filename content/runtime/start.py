@@ -2,8 +2,13 @@
 
 import base64
 import os
+import runpy
 import sys
 from pathlib import Path
+
+install_queue_backport = runpy.run_path(
+    str(Path(__file__).resolve().with_name("queue_backport.py"))
+)["install"]
 
 UID = 10001
 APP = Path("/app")
@@ -52,8 +57,11 @@ def ensure_bucket():
 
 
 def main():
-    role, = sys.argv[1:]
+    if sys.argv[1:] not in (["web"], ["worker"]):
+        raise SystemExit("Usage: start.py {web|worker}")
+    role = sys.argv[1]
     prepare_mounts()
+    install_queue_backport(APP / "src" / "landppt")
     python = "/opt/venv/bin/python"
     if role == "web":
         password = base64.b64decode(os.environ.pop("INITIAL_PASSWORD_B64"), validate=True).decode()
@@ -62,10 +70,8 @@ def main():
         os.environ["LANDPPT_BOOTSTRAP_ADMIN_PASSWORD"] = password
         ensure_bucket()
         command = [python, "run.py"]
-    elif role == "worker":
-        command = [python, "-m", "landppt.cli", "worker", "--queue", "default"]
     else:
-        raise ValueError(f"Unknown LandPPT process role {role!r}")
+        command = [python, "-m", "landppt.cli", "worker", "--queue", "default"]
     entrypoint = "/usr/local/bin/docker-entrypoint.sh"
     os.chdir(APP)
     os.execv(entrypoint, [entrypoint, *command])
