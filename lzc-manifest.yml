@@ -52,6 +52,13 @@ application:
         - /auth/profile
       do:
         - src: file:///lzcapp/pkg/content/injects/auth-browser.js
+    - id: landppt-share-viewer
+      'on': response
+      auth_required: false
+      when:
+        - /static/js/pages/project/presentation.js
+      do:
+        - src: file:///lzcapp/pkg/content/injects/share-viewer.js
     - id: lazycat-file-bridge
       'on': request
       auth_required: true
@@ -67,6 +74,8 @@ application:
       auth_required: true
       when:
         - /*
+      unless:
+        - /share/*
       do:
         - src: file:///lzcapp/pkg/content/injects/lzc-file-chooser-inject.js
           params:
@@ -103,7 +112,7 @@ services:
       SECRET_KEY: '{{ stable_secret "landppt-session" | sha256sum }}'
       DATABASE_URL: 'postgresql://landppt:{{ stable_secret "landppt-postgres" | sha256sum }}@postgres:5432/landppt'
       CACHE_BACKEND: valkey
-      VALKEY_URL: 'valkey://:{{ stable_secret "landppt-valkey" | sha256sum }}@valkey:6379'
+      VALKEY_URL: unix:///run/landppt-valkey/valkey.sock
       TASK_EXECUTION_MODE: queue
       TASK_QUEUE_NAME: default
       STORAGE_BACKEND: s3
@@ -115,6 +124,7 @@ services:
       S3_FORCE_PATH_STYLE: "true"
       LANDPPT_PPTX_RENDER_SPOOL: /app/pptx-render-spool
     binds:
+      - /lzcapp/var/valkey/run:/run/landppt-valkey:ro
       - /lzcapp/var/config:/app/config
       - /lzcapp/var/data:/app/data
       - /lzcapp/var/uploads:/app/uploads
@@ -142,7 +152,7 @@ services:
       SECRET_KEY: '{{ stable_secret "landppt-session" | sha256sum }}'
       DATABASE_URL: 'postgresql://landppt:{{ stable_secret "landppt-postgres" | sha256sum }}@postgres:5432/landppt'
       CACHE_BACKEND: valkey
-      VALKEY_URL: 'valkey://:{{ stable_secret "landppt-valkey" | sha256sum }}@valkey:6379'
+      VALKEY_URL: unix:///run/landppt-valkey/valkey.sock
       TASK_EXECUTION_MODE: queue
       TASK_QUEUE_NAME: default
       STORAGE_BACKEND: s3
@@ -154,6 +164,7 @@ services:
       S3_FORCE_PATH_STYLE: "true"
       LANDPPT_PPTX_RENDER_SPOOL: /app/pptx-render-spool
     binds:
+      - /lzcapp/var/valkey/run:/run/landppt-valkey:ro
       - /lzcapp/var/config:/app/config
       - /lzcapp/var/data:/app/data
       - /lzcapp/var/uploads:/app/uploads
@@ -189,13 +200,11 @@ services:
       retries: 10
   valkey:
     image: docker.io/valkey/valkey:8-alpine
-    command: 'valkey-server --appendonly yes --requirepass {{ stable_secret "landppt-valkey" | sha256sum }}'
-    environment:
-      VALKEYCLI_AUTH: '{{ stable_secret "landppt-valkey" | sha256sum }}'
+    entrypoint: tini -- /bin/sh /lzcapp/pkg/content/runtime/valkey.sh
     binds:
       - /lzcapp/var/valkey:/data
     healthcheck:
-      test: [CMD-SHELL, "valkey-cli ping | grep -qx PONG"]
+      test: [CMD-SHELL, "valkey-cli -s /data/run/valkey.sock ping | grep -qx PONG"]
       interval: 10s
       timeout: 5s
       retries: 10
