@@ -124,7 +124,7 @@ services:
       S3_FORCE_PATH_STYLE: "true"
       LANDPPT_PPTX_RENDER_SPOOL: /app/pptx-render-spool
     binds:
-      - /lzcapp/var/valkey/run:/run/landppt-valkey:ro
+      - /lzcapp/var/valkey/run:/run/landppt-valkey
       - /lzcapp/var/config:/app/config
       - /lzcapp/var/data:/app/data
       - /lzcapp/var/uploads:/app/uploads
@@ -164,7 +164,7 @@ services:
       S3_FORCE_PATH_STYLE: "true"
       LANDPPT_PPTX_RENDER_SPOOL: /app/pptx-render-spool
     binds:
-      - /lzcapp/var/valkey/run:/run/landppt-valkey:ro
+      - /lzcapp/var/valkey/run:/run/landppt-valkey
       - /lzcapp/var/config:/app/config
       - /lzcapp/var/data:/app/data
       - /lzcapp/var/uploads:/app/uploads
@@ -177,6 +177,7 @@ services:
   pptx-renderer:
     image: ghcr.io/sligter/landppt-pptx-renderer:0.5.1
     user: "10001:10001"
+    entrypoint: /usr/local/bin/python -I /lzcapp/pkg/content/runtime/render.py
     depends_on:
       - landppt
     mem_limit: 1g

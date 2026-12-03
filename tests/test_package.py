@@ -1,3 +1,5 @@
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -44,6 +46,35 @@ class DeploymentContract(unittest.TestCase):
         self.assertIn("/lzcapp/var/postgres:/var/lib/postgresql/data", self.services["postgres"]["binds"])
         self.assertIn("/lzcapp/var/minio:/data", self.services["minio"]["binds"])
         self.assertIn("/lzcapp/var/pptx-render-spool:/spool", self.services["pptx-renderer"]["binds"])
+
+    def test_bind_syntax_matches_the_microserver_installer(self):
+        for name, service in self.services.items():
+            for bind in service.get("binds", []):
+                with self.subTest(service=name, bind=bind):
+                    source, target = bind.split(":")
+                    self.assertTrue(source.startswith("/lzcapp/var/"))
+                    self.assertTrue(target.startswith("/"))
+
+    def test_renderer_keeps_local_ipc_without_conflicting_docker_network_modes(self):
+        overrides = document("lzc-build.yml")["compose_override"]["services"]["pptx-renderer"]
+        self.assertNotIn("network_mode", overrides)
+        self.assertTrue(overrides["read_only"])
+        self.assertIn("render.py", self.services["pptx-renderer"]["entrypoint"])
+        probe = """
+import errno, socket
+from render import restrict_network
+restrict_network()
+with socket.socket(socket.AF_UNIX):
+    pass
+for family in (socket.AF_INET, socket.AF_INET6):
+    try:
+        socket.socket(family)
+    except OSError as exc:
+        assert exc.errno == errno.EPERM
+    else:
+        raise AssertionError("renderer had network access")
+"""
+        subprocess.run([sys.executable, "-B", "-c", probe], cwd=ROOT / "content/runtime", check=True)
 
     def test_initial_password_is_chosen_at_install(self):
         param, = document("lzc-deploy-params.yml")["params"]
