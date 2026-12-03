@@ -1,6 +1,6 @@
 package: cloud.lazycat.app.landppt
 # The release workflow sets the final package version from the tracked upstream release.
-version: 0.0.0
+version: 0.5.1
 name: LandPPT
 description: 用 AI 将主题和文档制作成演示文稿，支持模板导入、可视化编辑、在线放映和文件导出。
 author: sligter

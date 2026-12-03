@@ -86,10 +86,10 @@ application:
               fileSystemAccess: true
               fileInput: true
               downloadAnchor: true
-
 services:
   landppt:
-    image: ghcr.io/sligter/landppt:0.5.1
+    # upstream: ghcr.io/sligter/landppt:0.5.1@sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
+    image: registry.lazycat.cloud/peter/sligter/landppt:22d4b788b7dfa17d
     user: "0:0"
     entrypoint: /opt/venv/bin/python -I /lzcapp/pkg/content/runtime/start.py
     command: web
@@ -139,7 +139,8 @@ services:
       start_period: 180s
       retries: 10
   worker:
-    image: ghcr.io/sligter/landppt:0.5.1
+    # upstream: ghcr.io/sligter/landppt:0.5.1@sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
+    image: registry.lazycat.cloud/peter/sligter/landppt:22d4b788b7dfa17d
     user: "0:0"
     entrypoint: /opt/venv/bin/python -I /lzcapp/pkg/content/runtime/start.py
     command: worker
@@ -175,7 +176,8 @@ services:
     healthcheck:
       disable: true
   pptx-renderer:
-    image: ghcr.io/sligter/landppt-pptx-renderer:0.5.1
+    # upstream: ghcr.io/sligter/landppt-pptx-renderer:0.5.1@sha256:d1dd6e57c348236a80995e87ca0ffb636b64517922df0afb08ccd2c3e8d44222
+    image: registry.lazycat.cloud/peter/sligter/landppt-pptx-renderer:fa5d56126321fa2f
     user: "10001:10001"
     entrypoint: /usr/local/bin/python -I /lzcapp/pkg/content/runtime/render.py
     depends_on:
@@ -187,7 +189,8 @@ services:
     binds:
       - /lzcapp/var/pptx-render-spool:/spool
   postgres:
-    image: docker.io/library/postgres:16-alpine
+    # upstream: docker.io/library/postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: registry.lazycat.cloud/peter/library/postgres:c2f5234bc5675205
     environment:
       POSTGRES_USER: landppt
       POSTGRES_DB: landppt
@@ -200,7 +203,8 @@ services:
       timeout: 5s
       retries: 10
   valkey:
-    image: docker.io/valkey/valkey:8-alpine
+    # upstream: docker.io/valkey/valkey:8-alpine@sha256:9971099af41c36e887aabdfe22b80c0fe45df949163dfc9cb434febc57cfc3fc
+    image: registry.lazycat.cloud/peter/valkey/valkey:8cb0d042b5d254ba
     entrypoint: tini -- /bin/sh /lzcapp/pkg/content/runtime/valkey.sh
     binds:
       - /lzcapp/var/valkey:/data
@@ -210,7 +214,8 @@ services:
       timeout: 5s
       retries: 10
   minio:
-    image: docker.io/jcometki/minio:RELEASE.2025-04-22T22-12-26Z-multiarch@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e
+    # upstream: docker.io/jcometki/minio:RELEASE.2025-04-22T22-12-26Z-multiarch@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e
+    image: registry.lazycat.cloud/peter/jcometki/minio:9d53724843ab4502
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: landppt

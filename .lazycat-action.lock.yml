@@ -1,9 +1,66 @@
-# Bootstrap source pin. The first real build records delivered image digests
-# and the LPK checksum. Only the publication workflow commits review state.
 version: 2
 source:
-  kind: git
-  version: 0.5.1
-  ref: refs/tags/v0.5.1
-  tag: v0.5.1
-  revision: cf76878b838507686b56780243fad1542424b8d7
+    kind: git
+    version: 0.5.1
+    ref: refs/tags/v0.5.1
+    revision: cf76878b838507686b56780243fad1542424b8d7
+    tag: v0.5.1
+fingerprint: sha256:822db56ba20f4ef0be19f8bac014331791467a7d1a585ac7ee8121ddf37125c1
+status: packaged
+images:
+    - id: landppt
+      source_ref: ghcr.io/sligter/landppt:0.5.1@sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
+      source_digest: sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
+      runtime_ref: registry.lazycat.cloud/peter/sligter/landppt:22d4b788b7dfa17d
+    - id: worker
+      source_ref: ghcr.io/sligter/landppt:0.5.1@sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
+      source_digest: sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
+      runtime_ref: registry.lazycat.cloud/peter/sligter/landppt:22d4b788b7dfa17d
+    - id: pptx-renderer
+      source_ref: ghcr.io/sligter/landppt-pptx-renderer:0.5.1@sha256:d1dd6e57c348236a80995e87ca0ffb636b64517922df0afb08ccd2c3e8d44222
+      source_digest: sha256:d1dd6e57c348236a80995e87ca0ffb636b64517922df0afb08ccd2c3e8d44222
+      runtime_ref: registry.lazycat.cloud/peter/sligter/landppt-pptx-renderer:fa5d56126321fa2f
+    - id: postgres
+      source_ref: docker.io/library/postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+      source_digest: sha256:9d9e487c1bd6413c52ccb3c02f46c8e37fa1e1d1a32a84519eb4e68d0ad1da30
+      runtime_ref: registry.lazycat.cloud/peter/library/postgres:c2f5234bc5675205
+    - id: valkey
+      source_ref: docker.io/valkey/valkey:8-alpine@sha256:9971099af41c36e887aabdfe22b80c0fe45df949163dfc9cb434febc57cfc3fc
+      source_digest: sha256:bba7a8ff03d38e61a98c3ce3d37ababcff29ff73b8e0ee06a1b14a22a1fa1005
+      runtime_ref: registry.lazycat.cloud/peter/valkey/valkey:8cb0d042b5d254ba
+    - id: minio
+      source_ref: docker.io/jcometki/minio:RELEASE.2025-04-22T22-12-26Z-multiarch@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e
+      source_digest: sha256:3f97c5651cb6662b880c787a232b6b34fec8d8922e08d6617b25d241a21164bb
+      runtime_ref: registry.lazycat.cloud/peter/jcometki/minio:9d53724843ab4502
+application:
+    package: cloud.lazycat.app.landppt
+    version: 0.5.1
+    lpk_sha256: f2bc86374f9e78a71bafbb776d9ee630d0f62d4921538ff25bcf54964571509b
+    changelog: |-
+        Upstream 0.5.1
+        LandPPT 0.5.1 修复后端合跑失败，并改善图片服务初始化与应用关闭时的资源释放。
+
+        ## 修复
+
+        - 图片提供商使用单调时钟计时，修复同步初始化或事件循环关闭后出现的初始化失败。
+        - 内存 SQLite 使用兼容的连接池参数；文件 SQLite 与 PostgreSQL 保持现有连接池配置。
+        - 统一 FastAPI 生命周期，在启动失败、取消或正常关闭时清理资源，并确保缓存清理失败后仍释放数据库连接池。
+        - 消除测试间的模块与可选依赖污染，移除写死路径和缺失的本地夹具；更新旧接口断言，并补充管理员环境配置读写权限检查。
+
+        ## 验证
+
+        - 完整后端合跑：**1679 项通过，0 失败**，另有 8 个子测试通过、16 项可选检查跳过。
+        - PostgreSQL 专项 **51 项通过**，Helm/部署检查 **32 项通过**；上述跳过中的 PostgreSQL 和 Helm 检查已独立补验，仅 3 项需要真实密钥的外部 API 测试未执行。
+        - [本次完整前端回归](https://github.com/sligter/LandPPT/actions/runs/40197343851)：**1671 项通过，零失败、零错误、零跳过**；发布前的 53 项后端与部署专项检查通过。
+        - [双架构版本镜像流水线](https://github.com/sligter/LandPPT/actions/runs/40197343933)成功，已核对两张镜像各架构的版本与提交，`latest` 与 `0.5.1` 一致。
+        - 发布包包含已编译前端；wheel、源码包及 `SHA256SUMS` 已上传并下载核对，排除本地环境文件、数据库和测试产物。
+
+        ## 升级
+
+        - 应用镜像：`ghcr.io/sligter/landppt:0.5.1`。
+        - PPTX 渲染器镜像：`ghcr.io/sligter/landppt-pptx-renderer:0.5.1`。
+        - 两个镜像均支持 `linux/amd64`、`linux/arm64`。Helm Chart 版本为 **0.1.5**。
+        - 本补丁不新增数据库迁移；v0.5.0 的原有发布包保持不变。
+
+        [完整变更](https://github.com/sligter/LandPPT/compare/v0.5.0...v0.5.1)
+packaged_at: 2026-12-03T07:39:50.105500852Z
