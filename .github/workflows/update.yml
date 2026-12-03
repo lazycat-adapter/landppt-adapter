@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - .github/workflows/update.yml
+      - .github/workflows/*.yml
       - content/**
       - scripts/**
       - tests/**
@@ -27,7 +27,14 @@ on:
           - check
           - build-only
           - publish
+          - publish-tested
         default: check
+      candidate-run:
+        description: publish-tested 必填，真机验收包的 build-only 运行 ID
+        type: string
+      device-sha256:
+        description: publish-tested 必填，真机已验证的 LPK SHA-256
+        type: string
       retry-rejected:
         description: 适配已修复时，重试之前被拒的版本（仅适用于 publish）。
         type: boolean
@@ -39,7 +46,7 @@ permissions:
 concurrency:
   # GitHub keeps a single pending run per group. A push check must not displace
   # a scheduled publication or a requested device acceptance build.
-  group: landppt-${{ github.event_name == 'push' && 'check' || inputs.mode || 'publish' }}
+  group: landppt-${{ github.event_name == 'push' && 'check' || inputs.mode == 'publish-tested' && 'publish' || inputs.mode || 'publish' }}
   cancel-in-progress: false
 
 jobs:
@@ -55,7 +62,7 @@ jobs:
           node --test tests/*.test.mjs
 
   update:
-    if: inputs.mode != 'build-only'
+    if: inputs.mode != 'build-only' && inputs.mode != 'publish-tested'
     needs: verify
     permissions:
       contents: write
@@ -69,6 +76,18 @@ jobs:
       # manual publish using the normal dry-run expression.
       dry-run: true
       retry-rejected: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'publish' && inputs.retry-rejected }}
+    secrets: inherit
+
+  publish-tested:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'publish-tested'
+    needs: verify
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/publish-tested.yml
+    with:
+      candidate-run: ${{ inputs.candidate-run }}
+      device-sha256: ${{ inputs.device-sha256 }}
     secrets: inherit
 
   candidate:

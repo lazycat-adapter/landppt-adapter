@@ -1,0 +1,124 @@
+name: Submit the first device-tested LandPPT package
+on:
+  workflow_call:
+    inputs:
+      candidate-run:
+        type: string
+        required: true
+      device-sha256:
+        type: string
+        required: true
+    secrets:
+      LZC_API_TOKEN:
+        required: true
+      LZC_API_HOST:
+        required: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    env:
+      DEVICE_SHA: ${{ inputs.device-sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Locate a successful build-only run from this repository
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.candidate-run }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main && "$RUN_ID" =~ ^[1-9][0-9]*$ && "$DEVICE_SHA" =~ ^[0-9a-f]{64}$ ]]
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+          head=$(gh api "$api" | jq -er --arg repo "$GITHUB_REPOSITORY" '
+            select(.head_repository.full_name == $repo and .repository.full_name == $repo and
+                   .event == "workflow_dispatch" and .path == ".github/workflows/update.yml" and
+                   .display_title == "LandPPT · build-only" and .head_branch == "main" and .conclusion == "success")
+            | .head_sha')
+          id=$(gh api "$api/artifacts" | jq -er '
+            [.artifacts[] | select((.expired | not) and (.name | test("^landppt-candidate-[0-9]+\\.[0-9]+\\.[0-9]+$")))]
+            | select(length == 1) | .[0].id')
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          echo "artifact=$id" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ steps.candidate.outputs.artifact }}
+          run-id: ${{ inputs.candidate-run }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: candidate
+      - name: Verify the device SHA and save recoverable packaged state
+        id: prepare
+        env:
+          CANDIDATE_HEAD: ${{ steps.candidate.outputs.head }}
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 scripts/ci/publish_tested.py prepare
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- package.yml lzc-manifest.yml .lazycat-action.lock.yml
+          if ! git diff --cached --quiet; then
+            git commit -m 'chore: record device-tested LandPPT package [skip ci]'
+            git push origin HEAD:main
+          fi
+          echo "commit=$(git log -1 --format=%H -- lzc-manifest.yml package.yml)" >> "$GITHUB_OUTPUT"
+      - name: Submit the original device-tested LPK
+        id: publish
+        uses: lazycat-adapter/lazycat-action@v1
+        env:
+          LZC_API_TOKEN: ${{ secrets.LZC_API_TOKEN }}
+          LZC_API_HOST: ${{ secrets.LZC_API_HOST }}
+          LAZYCAT_GUARD_OFFICIAL_REVIEW: 'true'
+        with:
+          operation: publish-official
+          config: lazycat-action.yml
+          version: ${{ steps.prepare.outputs.version }}
+          lpk-path: ${{ steps.prepare.outputs.lpk }}
+          sha256: ${{ inputs.device-sha256 }}
+      - name: Verify review ID, status and hash through the developer SDK
+        env:
+          LZC_API_TOKEN: ${{ secrets.LZC_API_TOKEN }}
+          LZC_API_HOST: ${{ secrets.LZC_API_HOST }}
+        run: |
+          set -euo pipefail
+          host="${LZC_API_HOST:-https://appstore.api.lazycat.cloud}"
+          endpoint="${host%/}/sdk/v3/developer/app/cloud.lazycat.app.landppt/review/list?page=0&size=50&sort=-id"
+          curl --fail --silent --show-error --retry 3 --header "X-API-Token: $LZC_API_TOKEN" "$endpoint" |
+            /usr/bin/python3 scripts/ci/publish_tested.py review | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Preserve the submitted state on retry
+        if: always() && steps.publish.outcome == 'success'
+        run: |
+          git add -- .lazycat-action.lock.yml
+          if ! git diff --cached --quiet; then
+            git commit -m 'chore: record LandPPT store review [skip ci]'
+            git push origin HEAD:main
+          fi
+      - name: Get the shared GitHub Release publisher
+        id: publisher
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          repository: lazycat-adapter/lazycat-action
+          ref: v1.11.0
+          path: .lazycat-tool
+          persist-credentials: false
+      - name: Release the verified LPK on GitHub
+        if: success() && steps.publisher.outcome == 'success'
+        continue-on-error: true
+        uses: actions/github-script@v8
+        env:
+          PACKAGE_ID: cloud.lazycat.app.landppt
+          PACKAGED_COMMIT: ${{ steps.prepare.outputs.commit }}
+          APPLICATION_VERSION: ${{ steps.prepare.outputs.version }}
+          EXPECTED_SHA256: ${{ inputs.device-sha256 }}
+          LPK_PATH: ${{ steps.prepare.outputs.lpk }}
+        with:
+          script: |
+            await require(`${process.env.GITHUB_WORKSPACE}/.lazycat-tool/scripts/publish-lpk-release.cjs`)({ github, context, core });
