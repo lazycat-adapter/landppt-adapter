@@ -1,0 +1,9 @@
+# Bootstrap source pin. The first real build records delivered image digests
+# and the LPK checksum. Only the publication workflow commits review state.
+version: 2
+source:
+  kind: git
+  version: 0.5.1
+  ref: refs/tags/v0.5.1
+  tag: v0.5.1
+  revision: cf76878b838507686b56780243fad1542424b8d7

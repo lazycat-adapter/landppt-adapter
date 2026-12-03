@@ -1,0 +1,22 @@
+manifest: ./lzc-manifest.yml
+icon: ./icon.png
+pkgout: ./dist
+contentdir: ./content
+deploy_params: ./lzc-deploy-params.yml
+buildscript: |
+  set -eu
+  python3 - <<'PY'
+  from pathlib import Path
+  import re
+  rows = re.findall(r"^    image:\s*(\S+)\s*$", Path("lzc-manifest.yml").read_text(), re.MULTILINE)
+  if len(rows) != 6 or any(not image.startswith("registry.lazycat.cloud/") for image in rows):
+      raise SystemExit("Resolve all six service images through LazyCat before packaging.")
+  PY
+compose_override:
+  services:
+    pptx-renderer:
+      network_mode: none
+      read_only: true
+      cap_drop: [ALL]
+      security_opt: ["no-new-privileges:true"]
+      pids_limit: 128

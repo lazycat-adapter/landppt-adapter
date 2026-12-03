@@ -1,0 +1,36 @@
+package: cloud.lazycat.app.landppt
+# The release workflow sets the final package version from the tracked upstream release.
+version: 0.0.0
+name: LandPPT
+description: 用 AI 将主题和文档制作成演示文稿，支持模板导入、可视化编辑、在线放映和文件导出。
+author: sligter
+homepage: https://github.com/sligter/LandPPT
+license: Apache-2.0
+min_os_version: 1.5.0
+unsupported_platforms:
+  - ios
+  - android
+locales:
+  zh: &zh
+    name: LandPPT
+    description: 用 AI 将主题和文档制作成演示文稿，支持模板导入、可视化编辑、在线放映和文件导出。
+    usage: |
+      首次使用 admin 和安装时的初始密码登录，在设置中配置 AI 服务商和模型。
+      管理员可以创建用户。配置 SMTP 后，其他微服用户也可以用邮箱验证码注册 LandPPT 账号。
+      成功登录后，微服会按用户记住凭据。再次访问登录页时自动填充。
+      本应用与旧版 LandPPT 使用独立的数据目录。
+  zh-CN: *zh
+  en: &en
+    name: LandPPT
+    description: Turn topics and documents into presentations with AI, import templates, edit slides, present online and export files.
+    usage: |
+      Sign in as admin using the password set during installation, then configure an AI provider and model in Settings.
+      Administrators can create users. After SMTP is configured, other box users can register with an email verification code.
+      LazyCat remembers successful sign-ins per user and fills the login form on subsequent visits.
+      This app uses its own data directory alongside the previous LandPPT package.
+  en-US: *en
+permissions:
+  required:
+    - net.internet
+  optional:
+    - net.lan

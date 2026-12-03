@@ -1,0 +1,85 @@
+version: 2
+
+project:
+  root: .
+  build_config: lzc-build.yml
+  package_file: package.yml
+  output: dist/cloud.lazycat.app.landppt.lpk
+  target_arch: amd64
+
+source:
+  kind: git
+  url: https://github.com/sligter/LandPPT.git
+  select:
+    strategy: semver-tag
+    channel: stable
+    tag_regex: '^v[0-9]+\.[0-9]+\.[0-9]+$'
+
+changelog:
+  # Rejects draft/prerelease records and requires the release matching the tag.
+  mode: github-release
+  git_url: https://github.com/sligter/LandPPT.git
+
+state:
+  file: .lazycat-action.lock.yml
+
+update:
+  strategy: publish
+  allow_downgrade: false
+
+build:
+  run_buildscript: true
+  prepare:
+    mode: images
+
+images:
+  - id: landppt
+    target: service
+    service: landppt
+    source: ghcr.io/sligter/landppt:{source_version}
+    delivery: &copy
+      mode: lazycat
+      copy_timeout: 45m
+      copy_idle_timeout: 15m
+  - id: worker
+    target: service
+    service: worker
+    source: ghcr.io/sligter/landppt:{source_version}
+    delivery: *copy
+  - id: pptx-renderer
+    target: service
+    service: pptx-renderer
+    source: ghcr.io/sligter/landppt-pptx-renderer:{source_version}
+    delivery: *copy
+  - id: postgres
+    target: service
+    service: postgres
+    source: docker.io/library/postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    delivery: *copy
+  - id: valkey
+    target: service
+    service: valkey
+    source: docker.io/valkey/valkey:8-alpine@sha256:9971099af41c36e887aabdfe22b80c0fe45df949163dfc9cb434febc57cfc3fc
+    delivery: *copy
+  - id: minio
+    target: service
+    service: minio
+    # The archive serves the original MinIO manifest list by digest. The original
+    # sha256 was recorded before the archive was created, independently in
+    # https://github.com/minio/minio/discussions/21320 and
+    # https://github.com/netbirdio/netbird/commit/973173be9ca68abcf32b4a59aa5b6dfe6351c984 .
+    source: docker.io/jcometki/minio:RELEASE.2025-04-22T22-12-26Z-multiarch@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e
+    delivery: *copy
+
+stores:
+  official:
+    enabled: true
+    create_if_missing: false
+    skip_if_version_exists: true
+    continue_if_newer_version: true
+    changelog_locales: [zh, en]
+    retry:
+      enabled: true
+      max_attempts: 5
+      initial_delay: 2s
+      max_delay: 30s

@@ -1,0 +1,12 @@
+params:
+  - id: admin_password
+    type: secret
+    name: 初始管理员密码
+    description: 首次登录使用 admin 和此密码。之后可以在 LandPPT 的个人资料中修改密码。
+    optional: false
+    default_value: "$random(len=24)"
+locales:
+  en:
+    admin_password:
+      name: Initial administrator password
+      description: Sign in as admin with this password after installation. You can change it in your LandPPT profile.

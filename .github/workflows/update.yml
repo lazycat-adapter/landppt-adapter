@@ -1,0 +1,147 @@
+name: Update LandPPT for LazyCat
+run-name: LandPPT · ${{ inputs.mode || 'check' }}
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/update.yml
+      - content/**
+      - scripts/**
+      - tests/**
+      - icon.png
+      - lzc-build.yml
+      - lzc-deploy-params.yml
+      - lzc-manifest.yml
+      - lazycat-action.yml
+      - package.yml
+  schedule:
+    # 04:37 UTC / 12:37 China Standard Time
+    - cron: '37 4 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: check 检查版本，build-only 构建真机验收包。首次验收通过前，publish 也仅检查。
+        type: choice
+        options:
+          - check
+          - build-only
+          - publish
+        default: check
+      retry-rejected:
+        description: 适配已修复时，重试之前被拒的版本（仅适用于 publish）。
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: landppt-lazycat-update
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Test adapter
+        run: |
+          /usr/bin/python3 -B -m unittest discover -s tests -p 'test_*.py'
+          node --test tests/*.test.mjs
+
+  update:
+    if: inputs.mode != 'build-only'
+    needs: verify
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: lazycat-adapter/lazycat-action/.github/workflows/lazycat.yml@v1
+    with:
+      config: lazycat-action.yml
+      operation: auto
+      runner: ubuntu-24.04
+      # Initial peterlc acceptance. After acceptance, enable real schedule and
+      # manual publish using the normal dry-run expression.
+      dry-run: true
+      retry-rejected: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'publish' && inputs.retry-rejected }}
+    secrets: inherit
+
+  candidate:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'build-only'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Prepare independent build state
+        run: |
+          # Keep the pinned revision so a moved release tag still fails. Clearing
+          # packaged/review state in this checkout also allows repeat device tests.
+          /usr/bin/python3 - <<'PY'
+          from pathlib import Path
+          import yaml
+          path = Path('.lazycat-action.lock.yml')
+          lock = yaml.safe_load(path.read_text())
+          path.write_text(yaml.safe_dump({'version': 2, 'source': lock['source']}))
+          PY
+          echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
+      - name: Resolve version, copy images and build LPK
+        id: build
+        uses: lazycat-adapter/lazycat-action@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LZC_API_HOST: ${{ secrets.LZC_API_HOST }}
+          LZC_API_TOKEN: ${{ secrets.LZC_API_TOKEN }}
+          LAZYCAT_TOKEN: ${{ secrets.LAZYCAT_TOKEN }}
+        with:
+          operation: check
+          config: lazycat-action.yml
+          docker-mirror: ${{ vars.LAZYCAT_DOCKER_MIRROR }}
+          ghcr-mirror: ${{ vars.LAZYCAT_GHCR_MIRROR }}
+          registry-mirrors: ${{ vars.LAZYCAT_REGISTRY_MIRRORS }}
+      - name: Verify LPK and collect device acceptance files
+        env:
+          LPK: ${{ steps.build.outputs.lpk-path }}
+          VERSION: ${{ steps.build.outputs.version }}
+          SHA256: ${{ steps.build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          name="cloud.lazycat.app.landppt-v${VERSION}.lpk"
+          mkdir -p candidate
+          cp -- "$LPK" "candidate/$name"
+          cp -- lzc-manifest.yml package.yml candidate/
+          cp -- .lazycat-action.lock.yml candidate/packaged.lock.yml
+          cd candidate
+          printf '%s  %s\n' "$SHA256" "$name" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          /usr/bin/python3 - "$name" <<'PY'
+          import os, re, sys, tarfile, yaml
+          with tarfile.open(sys.argv[1]) as lpk:
+              services = yaml.safe_load(lpk.extractfile('manifest.yml'))['services']
+              metadata = yaml.safe_load(lpk.extractfile('package.yml'))
+              assert {'deploy_params.yml', 'compose.override.yml'} <= set(lpk.getnames())
+          with open('packaged.lock.yml') as state:
+              lock = yaml.safe_load(state)
+          assert metadata['package'] == 'cloud.lazycat.app.landppt' == lock['application']['package']
+          assert metadata['version'] == os.environ['VERSION'] == lock['application']['version']
+          assert metadata['locales']['zh']['name'] == 'LandPPT'
+          assert lock['application']['lpk_sha256'] == os.environ['SHA256']
+          assert re.fullmatch(r'[0-9a-f]{40}', lock['source']['revision'])
+          for image in lock['images']:
+              assert re.fullmatch(r'sha256:[0-9a-f]{64}', image['source_digest'])
+          images = {image['id']: image['runtime_ref'] for image in lock['images']}
+          packaged = {name: service['image'] for name, service in services.items()}
+          if packaged != images or any(not ref.startswith('registry.lazycat.cloud/') for ref in images.values()):
+              raise SystemExit('Packaged services must match every copied LazyCat image')
+          PY
+      - name: Upload installable LPK and delivery state
+        uses: actions/upload-artifact@v7
+        with:
+          name: landppt-candidate-${{ steps.build.outputs.version }}
+          path: candidate/
+          if-no-files-found: error

@@ -1,0 +1,214 @@
+usage: |
+  首次使用 admin 和安装时的密码登录，在设置中配置 AI 服务商及模型。
+  分享链接允许访问指定演示文稿。注册新用户需要管理员配置邮件服务。
+application:
+  subdomain: landppt-new
+  multi_instance: false
+  background_task: true
+  routes:
+    - /=http://landppt:8000/
+  health_check:
+    test_url: http://landppt:8000/health
+    start_period: 300s
+  public_path:
+    - /share/
+    - /api/share/
+    # The public slideshow bootstraps hashed modules from this Vite output.
+    - /static/antd/
+    - /static/css/pages/project/presentation.css
+    - /static/js/pages/project/presentation.js
+    # Invalid or expired links use the standard error page.
+    - /static/css/shared/design-tokens.css
+    - /static/css/shared/site_notice.css
+    - /static/css/shared/notify.css
+    - /static/css/shared/notification_center.css
+    - /static/js/shared/theme-init.js
+    - /static/js/shared/notify.js
+    - /static/js/shared/site_notice.js
+    - /static/js/shared/notification_center.js
+    - /static/images/favicon.ico
+  injects:
+    - id: landppt-password-request
+      'on': request
+      auth_required: true
+      when:
+        - /auth/login
+        - /auth/change-password
+      do:
+        - src: file:///lzcapp/pkg/content/injects/auth-request.js
+    - id: landppt-password-response
+      'on': response
+      auth_required: true
+      when:
+        - /auth/login
+        - /auth/change-password
+      do:
+        - src: file:///lzcapp/pkg/content/injects/auth-response.js
+    - id: landppt-password-form
+      'on': browser
+      auth_required: true
+      when:
+        - /auth/login
+        - /auth/profile
+      do:
+        - src: file:///lzcapp/pkg/content/injects/auth-browser.js
+    - id: lazycat-file-bridge
+      'on': request
+      auth_required: true
+      when:
+        - /__lazycat_file_bridge/*
+      do:
+        - src: file:///lzcapp/pkg/content/injects/file-bridge.js
+          params:
+            appDomain: '{{ .S.AppDomain }}'
+            boxDomain: '{{ .S.BoxDomain }}'
+    - id: open-save-chooser
+      'on': browser
+      auth_required: true
+      when:
+        - /*
+      do:
+        - src: file:///lzcapp/pkg/content/injects/lzc-file-chooser-inject.js
+          params:
+            locale: auto
+            diskRoot: /_lzc/files/home
+            fileBridgeRoot: /__lazycat_file_bridge
+            hooks:
+              fileSystemAccess: true
+              fileInput: true
+              downloadAnchor: true
+
+services:
+  landppt:
+    image: ghcr.io/sligter/landppt:0.5.1
+    user: "0:0"
+    entrypoint: /opt/venv/bin/python -I /lzcapp/pkg/content/runtime/start.py
+    command: web
+    shm_size: 4gb
+    depends_on:
+      - postgres
+      - valkey
+      - minio
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8000"
+      WORKERS: "1"
+      RELOAD: "false"
+      LANDPPT_BOOTSTRAP_ADMIN_ENABLED: "true"
+      LANDPPT_BOOTSTRAP_ADMIN_USERNAME: admin
+      # Encoding keeps quotes, dollar signs and Unicode intact through both renderers.
+      INITIAL_PASSWORD_B64: '{{ .U.admin_password | b64enc }}'
+      ENABLE_USER_REGISTRATION: "true"
+      LANDPPT_ALLOW_HEADER_SESSION_AUTH: "false"
+      SECRET_KEY: '{{ stable_secret "landppt-session" | sha256sum }}'
+      DATABASE_URL: 'postgresql://landppt:{{ stable_secret "landppt-postgres" | sha256sum }}@postgres:5432/landppt'
+      CACHE_BACKEND: valkey
+      VALKEY_URL: 'valkey://:{{ stable_secret "landppt-valkey" | sha256sum }}@valkey:6379'
+      TASK_EXECUTION_MODE: queue
+      TASK_QUEUE_NAME: default
+      STORAGE_BACKEND: s3
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: landppt
+      S3_ACCESS_KEY_ID: landppt
+      S3_SECRET_ACCESS_KEY: '{{ stable_secret "landppt-minio" | sha256sum }}'
+      S3_FORCE_PATH_STYLE: "true"
+      LANDPPT_PPTX_RENDER_SPOOL: /app/pptx-render-spool
+    binds:
+      - /lzcapp/var/config:/app/config
+      - /lzcapp/var/data:/app/data
+      - /lzcapp/var/uploads:/app/uploads
+      - /lzcapp/var/research_reports:/app/research_reports
+      - /lzcapp/var/temp:/app/temp
+      - /lzcapp/var/lib:/app/lib
+      - /lzcapp/var/pptx-render-spool:/app/pptx-render-spool
+    healthcheck:
+      test: [CMD, curl, -fsS, "http://127.0.0.1:8000/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 180s
+      retries: 10
+  worker:
+    image: ghcr.io/sligter/landppt:0.5.1
+    user: "0:0"
+    entrypoint: /opt/venv/bin/python -I /lzcapp/pkg/content/runtime/start.py
+    command: worker
+    shm_size: 4gb
+    # The web startup completes the database migration and bucket creation first.
+    depends_on:
+      - landppt
+    environment:
+      LANDPPT_BOOTSTRAP_ADMIN_ENABLED: "false"
+      SECRET_KEY: '{{ stable_secret "landppt-session" | sha256sum }}'
+      DATABASE_URL: 'postgresql://landppt:{{ stable_secret "landppt-postgres" | sha256sum }}@postgres:5432/landppt'
+      CACHE_BACKEND: valkey
+      VALKEY_URL: 'valkey://:{{ stable_secret "landppt-valkey" | sha256sum }}@valkey:6379'
+      TASK_EXECUTION_MODE: queue
+      TASK_QUEUE_NAME: default
+      STORAGE_BACKEND: s3
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: landppt
+      S3_ACCESS_KEY_ID: landppt
+      S3_SECRET_ACCESS_KEY: '{{ stable_secret "landppt-minio" | sha256sum }}'
+      S3_FORCE_PATH_STYLE: "true"
+      LANDPPT_PPTX_RENDER_SPOOL: /app/pptx-render-spool
+    binds:
+      - /lzcapp/var/config:/app/config
+      - /lzcapp/var/data:/app/data
+      - /lzcapp/var/uploads:/app/uploads
+      - /lzcapp/var/research_reports:/app/research_reports
+      - /lzcapp/var/temp:/app/temp
+      - /lzcapp/var/lib:/app/lib
+      - /lzcapp/var/pptx-render-spool:/app/pptx-render-spool
+    healthcheck:
+      disable: true
+  pptx-renderer:
+    image: ghcr.io/sligter/landppt-pptx-renderer:0.5.1
+    user: "10001:10001"
+    depends_on:
+      - landppt
+    mem_limit: 1g
+    cpus: 1
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    binds:
+      - /lzcapp/var/pptx-render-spool:/spool
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_USER: landppt
+      POSTGRES_DB: landppt
+      POSTGRES_PASSWORD: '{{ stable_secret "landppt-postgres" | sha256sum }}'
+    binds:
+      - /lzcapp/var/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, "127.0.0.1", -U, landppt, -d, landppt]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  valkey:
+    image: docker.io/valkey/valkey:8-alpine
+    command: 'valkey-server --appendonly yes --requirepass {{ stable_secret "landppt-valkey" | sha256sum }}'
+    environment:
+      VALKEYCLI_AUTH: '{{ stable_secret "landppt-valkey" | sha256sum }}'
+    binds:
+      - /lzcapp/var/valkey:/data
+    healthcheck:
+      test: [CMD-SHELL, "valkey-cli ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  minio:
+    image: docker.io/jcometki/minio:RELEASE.2025-04-22T22-12-26Z-multiarch@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: landppt
+      MINIO_ROOT_PASSWORD: '{{ stable_secret "landppt-minio" | sha256sum }}'
+    binds:
+      - /lzcapp/var/minio:/data
+    healthcheck:
+      test: [CMD, curl, -fsS, "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
