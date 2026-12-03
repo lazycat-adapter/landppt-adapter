@@ -6,7 +6,7 @@ source:
     revision: cf76878b838507686b56780243fad1542424b8d7
     tag: v0.5.1
 fingerprint: sha256:822db56ba20f4ef0be19f8bac014331791467a7d1a585ac7ee8121ddf37125c1
-status: packaged
+status: submitted
 images:
     - id: landppt
       source_ref: ghcr.io/sligter/landppt:0.5.1@sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
@@ -64,3 +64,18 @@ application:
 
         [完整变更](https://github.com/sligter/LandPPT/compare/v0.5.0...v0.5.1)
 packaged_at: 2026-12-03T07:39:50.105500852Z
+reviews:
+    - id: 24681
+      source:
+        kind: git
+        version: 0.5.1
+        ref: refs/tags/v0.5.1
+        revision: cf76878b838507686b56780243fad1542424b8d7
+        tag: v0.5.1
+      fingerprint: sha256:822db56ba20f4ef0be19f8bac014331791467a7d1a585ac7ee8121ddf37125c1
+      application_version: 0.5.1
+      lpk_sha256: f2bc86374f9e78a71bafbb776d9ee630d0f62d4921538ff25bcf54964571509b
+      status: waiting
+      created_at: 2026-12-03T07:47:24.001Z
+      submitted_at: 2026-12-03T07:47:24.13670996Z
+      checked_at: 2026-12-03T07:47:24.136710325Z
