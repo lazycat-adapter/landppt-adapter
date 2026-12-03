@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { promisify } from 'node:util';
 
 const chrome = process.env.CHROME_BIN || ['/usr/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'].find(existsSync);
 const options = { skip: !chrome && 'Set CHROME_BIN to run the browser tests.' };
@@ -13,11 +13,19 @@ const exportPath = '/api/landppt/tasks/demo-task/download';
 
 async function browser(t, file, path, scenario) {
   const profile = mkdtempSync(join(tmpdir(), 'landppt-inject-'));
-  t.after(() => rmSync(profile, { recursive: true, force: true, maxRetries: 5 }));
   const script = readFileSync(new URL('../content/injects/' + file, import.meta.url), 'utf8');
   const puts = [];
   let downloads = 0;
+  let report;
+  const reported = new Promise(resolve => { report = resolve; });
   const server = createServer(async (req, res) => {
+    if (req.method === 'POST' && req.url === '/__test_done') {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      res.writeHead(204); res.end();
+      report(Buffer.concat(chunks).toString());
+      return;
+    }
     if (req.url === '/inject.js') {
       res.setHeader('Content-Type', 'text/javascript');
       return res.end('window.inject = async function(ctx) {\n' + script + '\n}');
@@ -36,21 +44,50 @@ async function browser(t, file, path, scenario) {
       res.writeHead(201); return res.end();
     }
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end(`<!DOCTYPE html><output id="result">pending</output><main></main><script src="/inject.js"></script><script>
+    res.end(`<!DOCTYPE html><main></main><script src="/inject.js"></script><script>
       const pause = () => new Promise(r => setTimeout(r, 30));
       const check = (x, why) => { if (!x) throw Error(why); };
       const ctx = { safe_uid: 'member', request: { host: location.host }, params: { locale: 'en' } };
-      (async () => { ${scenario} })().then(() => result.textContent = 'pass', e => result.textContent = e.message);
+      const finish = body => fetch('/__test_done', { method: 'POST', body });
+      addEventListener('error', e => finish('Page error: ' + e.message));
+      addEventListener('unhandledrejection', e => finish('Unhandled rejection: ' + e.reason));
+      (async () => { ${scenario} })().then(() => finish('pass'), e => finish(e.stack || String(e)));
     </script>`);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  t.after(() => server.close());
+  t.after(async () => {
+    await new Promise(resolve => {
+      server.close(resolve);
+      server.closeAllConnections();
+    });
+    await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+  });
   const url = 'http://127.0.0.1:' + server.address().port + path;
-  const { stdout } = await promisify(execFile)(chrome, [
+  const child = spawn(chrome, [
     '--headless', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--disable-background-networking',
-    '--user-data-dir=' + profile, '--virtual-time-budget=7000', '--dump-dom', url,
-  ], { timeout: 30000 });
-  assert.equal(stdout.match(/<output id="result">([^<]*)<\/output>/)?.[1], 'pass');
+    '--user-data-dir=' + profile, url,
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // Chrome helpers inherit stderr. Its close event also waits for them to finish.
+  child.stderr.resume();
+  const closed = new Promise(resolve => child.once('close', (code, signal) => resolve(signal || code)));
+  let timer;
+  try {
+    const result = await Promise.race([
+      reported,
+      closed.then(reason => { throw Error('Chrome exited before reporting the result: ' + reason); }),
+      new Promise((_, reject) => child.once('error', reject)),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error('Browser scenario timed out: ' + file)), 30000);
+      }),
+    ]);
+    assert.equal(result, 'pass');
+  } finally {
+    clearTimeout(timer);
+    child.kill('SIGTERM');
+    const forceExit = setTimeout(() => child.kill('SIGKILL'), 2000);
+    await closed;
+    clearTimeout(forceExit);
+  }
   return { downloads, puts };
 }
 
@@ -95,10 +132,16 @@ test('imports cloud bytes into the native upload input and saves real editor tas
     };
     await inject(ctx);
     const chooser = () => Array.from(document.documentElement.children).map(e => e.shadowRoot?.querySelector('lzc-file-picker')).find(Boolean);
-    async function waitPicker() {
-      for (let i=0; i < 20 && !chooser(); i++) await pause();
-      check(chooser(), 'chooser did not open'); return chooser();
+    async function waitFor(read, message) {
+      const deadline = Date.now() + 10000;
+      for (;;) {
+        const value = read();
+        if (value) return value;
+        check(Date.now() < deadline, message);
+        await pause();
+      }
     }
+    const waitPicker = () => waitFor(chooser, 'chooser did not open');
     function choose(picker, entry) { picker.dispatchEvent(new CustomEvent('submit', { detail: [[entry], 'files'] })); }
     const open = window.showOpenFilePicker();
     let picker = await waitPicker();
@@ -114,13 +157,14 @@ test('imports cloud bytes into the native upload input and saves real editor tas
     const anchor = document.createElement('a'); anchor.href='/api/landppt/tasks/demo-task/download'; anchor.download=''; anchor.click();
     p = await waitPicker(); check(p.saveNames[0] === '计划.pdf', 'lost RFC 5987 filename');
     choose(p,{ filename:'/Documents', basename:'Documents', webdavUrl:'https://file.box.heiyu.space/files/home/Documents', owner:'other', saveName:'final.pdf' });
-    await pause(); await pause();
+    await waitFor(() => Array.from(document.documentElement.children)
+      .some(e => e.shadowRoot?.textContent.includes('Saved to cloud')), 'cloud write did not finish');
     const external = document.createElement('a'); external.href='https://other.example/api/artifacts/x/download'; external.download='x'; external.click();
     check(directClicks === 1 && !chooser(), 'intercepted external URL');
     const blob = URL.createObjectURL(new Blob(['outline']));
     const local = document.createElement('a'); local.href = blob; local.download = 'outline.json'; local.click(); URL.revokeObjectURL(blob);
     p = await waitPicker(); p.getRootNode().querySelector('.tab:not(.active)').click();
-    await pause(); check(await localFile === 'outline', 'local export lost a revoked blob');
+    check(await waitFor(() => localFile, 'local download did not start') === 'outline', 'local export lost a revoked blob');
   `);
   assert.equal(result.downloads, 1);
   assert.deepEqual(result.puts, [['/__lazycat_file_bridge/Documents/final.pdf', 'other', '*', 'PDF bytes']]);
