@@ -37,7 +37,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: landppt-lazycat-update
+  # GitHub keeps a single pending run per group. A push check must not displace
+  # a scheduled publication or a requested device acceptance build.
+  group: landppt-${{ github.event_name == 'push' && 'check' || inputs.mode || 'publish' }}
   cancel-in-progress: false
 
 jobs:
