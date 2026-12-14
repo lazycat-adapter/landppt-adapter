@@ -88,8 +88,8 @@ application:
               downloadAnchor: true
 services:
   landppt:
-    # upstream: ghcr.io/sligter/landppt:0.5.1@sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
-    image: registry.lazycat.cloud/peter/sligter/landppt:22d4b788b7dfa17d
+    # upstream: ghcr.io/sligter/landppt:0.6.0@sha256:c1b2d3d555513f189a6d84fd2529660375c76a7572a91175b393e2f7d90ed9ad
+    image: registry.lazycat.cloud/peter/sligter/landppt:2e3675ae365a5c56
     user: "0:0"
     entrypoint: /opt/venv/bin/python -I /lzcapp/pkg/content/runtime/start.py
     command: web
@@ -139,8 +139,8 @@ services:
       start_period: 180s
       retries: 10
   worker:
-    # upstream: ghcr.io/sligter/landppt:0.5.1@sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
-    image: registry.lazycat.cloud/peter/sligter/landppt:22d4b788b7dfa17d
+    # upstream: ghcr.io/sligter/landppt:0.6.0@sha256:c1b2d3d555513f189a6d84fd2529660375c76a7572a91175b393e2f7d90ed9ad
+    image: registry.lazycat.cloud/peter/sligter/landppt:2e3675ae365a5c56
     user: "0:0"
     entrypoint: /opt/venv/bin/python -I /lzcapp/pkg/content/runtime/start.py
     command: worker
@@ -176,8 +176,8 @@ services:
     healthcheck:
       disable: true
   pptx-renderer:
-    # upstream: ghcr.io/sligter/landppt-pptx-renderer:0.5.1@sha256:d1dd6e57c348236a80995e87ca0ffb636b64517922df0afb08ccd2c3e8d44222
-    image: registry.lazycat.cloud/peter/sligter/landppt-pptx-renderer:fa5d56126321fa2f
+    # upstream: ghcr.io/sligter/landppt-pptx-renderer:0.6.0@sha256:0b6889b61656be597e40ce99f0bbead83a5911513aa5f46cb88a69b926e0e1ff
+    image: registry.lazycat.cloud/peter/sligter/landppt-pptx-renderer:7a96bc7f423e727a
     user: "10001:10001"
     entrypoint: /usr/local/bin/python -I /lzcapp/pkg/content/runtime/render.py
     depends_on:

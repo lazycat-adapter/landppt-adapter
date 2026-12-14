@@ -1,25 +1,25 @@
 version: 2
 source:
     kind: git
-    version: 0.5.1
-    ref: refs/tags/v0.5.1
-    revision: cf76878b838507686b56780243fad1542424b8d7
-    tag: v0.5.1
-fingerprint: sha256:822db56ba20f4ef0be19f8bac014331791467a7d1a585ac7ee8121ddf37125c1
-status: submitted
+    version: 0.6.0
+    ref: refs/tags/v0.6.0
+    revision: fd200c7fee4606510a7095d0f025a4d3b9754e07
+    tag: v0.6.0
+fingerprint: sha256:0f59dbe9f5b5c68cc52c7cd7d778ea8a641ae53f67a6a5b5178a9a60227f469b
+status: packaged
 images:
     - id: landppt
-      source_ref: ghcr.io/sligter/landppt:0.5.1@sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
-      source_digest: sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
-      runtime_ref: registry.lazycat.cloud/peter/sligter/landppt:22d4b788b7dfa17d
+      source_ref: ghcr.io/sligter/landppt:0.6.0@sha256:c1b2d3d555513f189a6d84fd2529660375c76a7572a91175b393e2f7d90ed9ad
+      source_digest: sha256:c1b2d3d555513f189a6d84fd2529660375c76a7572a91175b393e2f7d90ed9ad
+      runtime_ref: registry.lazycat.cloud/peter/sligter/landppt:2e3675ae365a5c56
     - id: worker
-      source_ref: ghcr.io/sligter/landppt:0.5.1@sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
-      source_digest: sha256:ce29a9f5dfffd251eb4bd28362d2c90c25365cec79f902babc55eedc39aca66c
-      runtime_ref: registry.lazycat.cloud/peter/sligter/landppt:22d4b788b7dfa17d
+      source_ref: ghcr.io/sligter/landppt:0.6.0@sha256:c1b2d3d555513f189a6d84fd2529660375c76a7572a91175b393e2f7d90ed9ad
+      source_digest: sha256:c1b2d3d555513f189a6d84fd2529660375c76a7572a91175b393e2f7d90ed9ad
+      runtime_ref: registry.lazycat.cloud/peter/sligter/landppt:2e3675ae365a5c56
     - id: pptx-renderer
-      source_ref: ghcr.io/sligter/landppt-pptx-renderer:0.5.1@sha256:d1dd6e57c348236a80995e87ca0ffb636b64517922df0afb08ccd2c3e8d44222
-      source_digest: sha256:d1dd6e57c348236a80995e87ca0ffb636b64517922df0afb08ccd2c3e8d44222
-      runtime_ref: registry.lazycat.cloud/peter/sligter/landppt-pptx-renderer:fa5d56126321fa2f
+      source_ref: ghcr.io/sligter/landppt-pptx-renderer:0.6.0@sha256:0b6889b61656be597e40ce99f0bbead83a5911513aa5f46cb88a69b926e0e1ff
+      source_digest: sha256:0b6889b61656be597e40ce99f0bbead83a5911513aa5f46cb88a69b926e0e1ff
+      runtime_ref: registry.lazycat.cloud/peter/sligter/landppt-pptx-renderer:7a96bc7f423e727a
     - id: postgres
       source_ref: docker.io/library/postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
       source_digest: sha256:9d9e487c1bd6413c52ccb3c02f46c8e37fa1e1d1a32a84519eb4e68d0ad1da30
@@ -34,36 +34,46 @@ images:
       runtime_ref: registry.lazycat.cloud/peter/jcometki/minio:9d53724843ab4502
 application:
     package: cloud.lazycat.app.landppt
-    version: 0.5.1
-    lpk_sha256: f2bc86374f9e78a71bafbb776d9ee630d0f62d4921538ff25bcf54964571509b
+    version: 0.6.0
+    lpk_sha256: 1b8fc186e1f66ad3c6ba8f4d42f07a77be14fb619a7c5d2aeb5c8a6131dd0f9c
     changelog: |-
-        Upstream 0.5.1
-        LandPPT 0.5.1 修复后端合跑失败，并改善图片服务初始化与应用关闭时的资源释放。
+        Upstream 0.6.0
+        LandPPT 0.6.0 adds video explainers, super templates, and multi-page AI editing. Slides now generate through a rolling queue, and the bundled object storage moves from MinIO to RustFS.
 
-        ## 修复
+        ## New features
 
-        - 图片提供商使用单调时钟计时，修复同步初始化或事件循环关闭后出现的初始化失败。
-        - 内存 SQLite 使用兼容的连接池参数；文件 SQLite 与 PostgreSQL 保持现有连接池配置。
-        - 统一 FastAPI 生命周期，在启动失败、取消或正常关闭时清理资源，并确保缓存清理失败后仍释放数据库连接池。
-        - 消除测试间的模块与可选依赖污染，移除写死路径和缺失的本地夹具；更新旧接口断言，并补充管理员环境配置读写权限检查。
+        - **Video explainer mode**: a new content mode whose master template is derived from project content, with enforced scene order and a page budget. Videos can be re-rendered from saved narration.
+        - **Super templates**: AI-generated master templates with multiple layouts. Each slide picks a layout automatically and fills in images. Master template generation now streams over SSE.
+        - **Redesigned AI assistant**: single-page and multi-page scopes, real model reasoning shown in the chat, and chat history kept per page.
+        - **Speech style templates**: reusable speech script styles, plus Fish Audio TTS.
+        - **Source import**: PPTX and XLSX files can be imported as source documents. Adds a creation assistant, DeepSeek research, and an opt-in Keenable search provider.
+        - **Export library**: saved export files can be deleted.
+        - The editor opens with continuous preview off; project card actions move into an overflow menu.
 
-        ## 验证
+        ## Improvements
 
-        - 完整后端合跑：**1679 项通过，0 失败**，另有 8 个子测试通过、16 项可选检查跳过。
-        - PostgreSQL 专项 **51 项通过**，Helm/部署检查 **32 项通过**；上述跳过中的 PostgreSQL 和 Helm 检查已独立补验，仅 3 项需要真实密钥的外部 API 测试未执行。
-        - [本次完整前端回归](https://github.com/sligter/LandPPT/actions/runs/40197343851)：**1671 项通过，零失败、零错误、零跳过**；发布前的 53 项后端与部署专项检查通过。
-        - [双架构版本镜像流水线](https://github.com/sligter/LandPPT/actions/runs/40197343933)成功，已核对两张镜像各架构的版本与提交，`latest` 与 `0.5.1` 一致。
-        - 发布包包含已编译前端；wheel、源码包及 `SHA256SUMS` 已上传并下载核对，排除本地环境文件、数据库和测试产物。
+        - Slides generate through a rolling queue instead of fixed batches; orphaned generation runs are marked as interrupted.
+        - All rendering runs on workers with configurable concurrency; sync database work is kept off the event loop; outbound HTTP calls reuse a shared aiohttp session.
+        - Long-output completions stream with a fallback; the outline stream stays alive and the generation progress UI is redesigned.
+        - Prompts: editorial rules are now an opt-in style and creative direction is restored; image prompts include the page color palette.
+        - Light mode uses a neutral white theme.
 
-        ## 升级
+        ## Fixes
 
-        - 应用镜像：`ghcr.io/sligter/landppt:0.5.1`。
-        - PPTX 渲染器镜像：`ghcr.io/sligter/landppt-pptx-renderer:0.5.1`。
-        - 两个镜像均支持 `linux/amd64`、`linux/arm64`。Helm Chart 版本为 **0.1.5**。
-        - 本补丁不新增数据库迁移；v0.5.0 的原有发布包保持不变。
+        - Many fixes across the OpenAI, Anthropic, Gemini, and Ollama adapters: streaming, `stop`, temperature handling, token usage, tool calls, safety blocks, and image inputs.
+        - Admin-only config keys are restricted to admins in the category update endpoint; API key storage is hardened.
+        - MinerU keeps the request base URL in worker threads; the PPTX renderer detects stalled workers; PowerPoint import preserves CJK and theme fonts.
 
-        [完整变更](https://github.com/sligter/LandPPT/compare/v0.5.0...v0.5.1)
-packaged_at: 2026-12-03T07:39:50.105500852Z
+        ## Deployment & upgrade
+
+        - Bundled object storage changes from MinIO to **RustFS**, with compatible Compose and Helm settings. Back up object storage data and review the deployment docs before upgrading.
+        - App image: `ghcr.io/sligter/landppt:0.6.0`; PPTX renderer image: `ghcr.io/sligter/landppt-pptx-renderer:0.6.0` (`linux/amd64`, `linux/arm64`).
+        - Helm chart version **0.1.6**.
+        - Includes a new database migration (API key storage), applied automatically on startup by default.
+        - README: sponsor section removed and replaced with a sponsorship welcome note.
+
+        [Full changelog](https://github.com/sligter/LandPPT/compare/v0.5.1...v0.6.0)
+packaged_at: 2026-12-14T21:40:48.186833015Z
 reviews:
     - id: 24681
       source:
