@@ -6,7 +6,7 @@ source:
     revision: fd200c7fee4606510a7095d0f025a4d3b9754e07
     tag: v0.6.0
 fingerprint: sha256:0f59dbe9f5b5c68cc52c7cd7d778ea8a641ae53f67a6a5b5178a9a60227f469b
-status: packaged
+status: submitted
 images:
     - id: landppt
       source_ref: ghcr.io/sligter/landppt:0.6.0@sha256:c1b2d3d555513f189a6d84fd2529660375c76a7572a91175b393e2f7d90ed9ad
@@ -89,3 +89,17 @@ reviews:
       created_at: 2026-12-03T07:47:24.001Z
       submitted_at: 2026-12-03T07:47:24.13670996Z
       checked_at: 2026-12-04T13:57:13.667007989Z
+    - id: 25405
+      source:
+        kind: git
+        version: 0.6.0
+        ref: refs/tags/v0.6.0
+        revision: fd200c7fee4606510a7095d0f025a4d3b9754e07
+        tag: v0.6.0
+      fingerprint: sha256:0f59dbe9f5b5c68cc52c7cd7d778ea8a641ae53f67a6a5b5178a9a60227f469b
+      application_version: 0.6.0
+      lpk_sha256: 1b8fc186e1f66ad3c6ba8f4d42f07a77be14fb619a7c5d2aeb5c8a6131dd0f9c
+      status: waiting
+      created_at: 2026-12-14T21:41:13.68Z
+      submitted_at: 2026-12-14T21:41:13.835823694Z
+      checked_at: 2026-12-14T21:41:13.835824212Z
